@@ -13,11 +13,16 @@ A Zotero reference management interface skill for OpenCode (and other AI coding 
 - **📊 Library Analysis**: Analyze your Zotero collection with built-in analytics tools
 
 ## Prerequisite
-Set up the Zotero MCP server. You can choose between two methods. The Local Method is recommended because it is faster and reads your local database directly. The Web API Method is a fallback if you need to access a cloud library without the Zotero app running.
+
+### Set up the Zotero MCP server
+
+You can choose between two methods. The Local Method is recommended because it is faster and reads your local database directly. The Web API Method is a fallback if you need to access a cloud library without the Zotero app running.
 
 ## Installation
 
-Put the content of this repo into the skills directory of your AI coding agent. For OpenCode:
+Put the content of this repo into the skills directory of your AI coding agent.
+
+For OpenCode:
 
    ```bash
    git clone https://github.com/guoxh/zotero-interface-skill.git ~/.config/opencode/skills/zotero-interface
