@@ -4,8 +4,15 @@
 
 ### Step 1: Initial Search
 ```javascript
-// Search for papers on a topic
-const searchResults = zotero_zotero_search_items({
+// Search for papers on a topic (using local tools for speed)
+const searchResults = zotero_local_zotero_search_items({
+  query: "situated learning theory",
+  qmode: "everything",
+  limit: 15
+});
+
+// Alternative using cloud tools
+const cloudSearchResults = zotero_cloud_zotero_search_items({
   query: "situated learning theory",
   qmode: "everything",
   limit: 15
@@ -16,11 +23,11 @@ const searchResults = zotero_zotero_search_items({
 ```javascript
 // Get metadata for relevant papers
 const papers = [];
-for (const result of searchResults) {
-  try {
-    const metadata = zotero_zotero_item_metadata({
-      item_key: result.key
-    });
+  for (const result of searchResults) {
+    try {
+      const metadata = zotero_local_zotero_item_metadata({
+        item_key: result.key
+      });
     
     // Filter by relevance (e.g., check abstract)
     if (metadata.abstract && metadata.abstract.includes("situated")) {
@@ -189,9 +196,9 @@ write({
 
 ### Process Multiple Papers
 ```javascript
-// Search and process multiple papers
-const processPapers = async (topic, limit = 10) => {
-  const results = zotero_zotero_search_items({
+// Search and process multiple papers with local tools
+const processPapersLocal = async (topic, limit = 10) => {
+  const results = zotero_local_zotero_search_items({
     query: topic,
     qmode: "titleCreatorYear",
     limit: limit
@@ -200,18 +207,56 @@ const processPapers = async (topic, limit = 10) => {
   const processed = [];
   for (const result of results) {
     try {
-      const metadata = zotero_zotero_item_metadata({
+      const metadata = zotero_local_zotero_item_metadata({
         item_key: result.key
       });
       
       // Try to get full text
       let fullText = "";
       try {
-        fullText = zotero_zotero_item_fulltext({
+        fullText = zotero_local_zotero_item_fulltext({
           item_key: result.key
         });
       } catch (e) {
         // Fall back to PDF extraction if available
+        fullText = "Full text not accessible via API";
+      }
+      
+      processed.push({
+        metadata,
+        fullTextPreview: fullText.substring(0, 500),
+        hasFullText: fullText.length > 0
+      });
+    } catch (error) {
+      console.log(`Failed to process ${result.key}: ${error.message}`);
+    }
+  }
+  
+  return processed;
+};
+
+// Cloud version for remote access
+const processPapersCloud = async (topic, limit = 10) => {
+  const results = zotero_cloud_zotero_search_items({
+    query: topic,
+    qmode: "titleCreatorYear",
+    limit: limit
+  });
+  
+  const processed = [];
+  for (const result of results) {
+    try {
+      const metadata = zotero_cloud_zotero_item_metadata({
+        item_key: result.key
+      });
+      
+      // Try to get full text
+      let fullText = "";
+      try {
+        fullText = zotero_cloud_zotero_item_fulltext({
+          item_key: result.key
+        });
+      } catch (e) {
         fullText = "Full text not accessible via API";
       }
       

@@ -16,7 +16,17 @@ A Zotero reference management interface skill for OpenCode (and other AI coding 
 
 ### Set up the Zotero MCP server
 
-You can choose between two methods. The Local Method is recommended because it is faster and reads your local database directly. The Web API Method is a fallback if you need to access a cloud library without the Zotero app running.
+You can choose between two methods:
+
+1. **Local Method** (Recommended): Faster, reads your local Zotero database directly
+   - Uses tools prefixed with `zotero_local_*` (e.g., `zotero_local_zotero_search_items`)
+   - Requires local Zotero installation with database file
+
+2. **Web API Method**: Access via Zotero web API, works remotely
+   - Uses tools prefixed with `zotero_cloud_*` (e.g., `zotero_cloud_zotero_search_items`)
+   - Fallback when local Zotero isn't running or for cloud access
+
+The skill documentation provides examples using both tool sets with graceful fallback patterns.
 
 ## Installation
 

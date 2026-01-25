@@ -4,15 +4,22 @@
 
 ### By Topic
 ```javascript
-// Broad topic search
-zotero_zotero_search_items({
+// Broad topic search (local)
+zotero_local_zotero_search_items({
   query: "machine learning applications",
   qmode: "everything",
   limit: 20
 });
 
-// Specific subfield
-zotero_zotero_search_items({
+// Broad topic search (cloud)
+zotero_cloud_zotero_search_items({
+  query: "machine learning applications",
+  qmode: "everything",
+  limit: 20
+});
+
+// Specific subfield (local)
+zotero_local_zotero_search_items({
   query: "deep learning neural networks",
   qmode: "titleCreatorYear",
   limit: 10
@@ -21,51 +28,117 @@ zotero_zotero_search_items({
 
 ### By Author
 ```javascript
-// Single author
-zotero_zotero_search_items({
+// Single author (local)
+zotero_local_zotero_search_items({
   query: "Geoffrey Hinton",
   qmode: "titleCreatorYear"
 });
 
-// Multiple authors (OR search)
-zotero_zotero_search_items({
-  query: "Hinton OR Bengio OR LeCun",
-  qmode: "everything"
+// Single author (cloud)
+zotero_cloud_zotero_search_items({
+  query: "Geoffrey Hinton",
+  qmode: "titleCreatorYear"
 });
+
+// Multiple authors (OR search) with local fallback to cloud
+function searchAuthors(authors) {
+  try {
+    return zotero_local_zotero_search_items({
+      query: authors,
+      qmode: "everything"
+    });
+  } catch (error) {
+    return zotero_cloud_zotero_search_items({
+      query: authors,
+      qmode: "everything"
+    });
+  }
+}
 ```
 
 ### By Publication
 ```javascript
-// Journal-specific
-zotero_zotero_search_items({
+// Journal-specific (local)
+zotero_local_zotero_search_items({
   query: "Nature machine intelligence",
   qmode: "titleCreatorYear"
 });
 
-// Conference proceedings
-zotero_zotero_search_items({
-  query: "NeurIPS 2023",
-  qmode: "everything"
+// Journal-specific (cloud)
+zotero_cloud_zotero_search_items({
+  query: "Nature machine intelligence",
+  qmode: "titleCreatorYear"
 });
+
+// Conference proceedings with automatic tool selection
+function searchPublication(publication, useLocal = true) {
+  const tool = useLocal ? zotero_local_zotero_search_items : zotero_cloud_zotero_search_items;
+  return tool({
+    query: publication,
+    qmode: "everything"
+  });
+}
 ```
 
 ### By Year Range
 ```javascript
-// Recent papers (implied by date in metadata)
-zotero_zotero_search_items({
+// Recent papers (local)
+zotero_local_zotero_search_items({
   query: "2023 2024",
   qmode: "everything"
 });
+
+// Recent papers (cloud)
+zotero_cloud_zotero_search_items({
+  query: "2023 2024",
+  qmode: "everything"
+});
+
+// Year range search with tool preference
+function searchByYearRange(startYear, endYear, preferLocal = true) {
+  const query = `${startYear} ${endYear}`;
+  if (preferLocal) {
+    try {
+      return zotero_local_zotero_search_items({
+        query: query,
+        qmode: "everything"
+      });
+    } catch (error) {
+      return zotero_cloud_zotero_search_items({
+        query: query,
+        qmode: "everything"
+      });
+    }
+  } else {
+    return zotero_cloud_zotero_search_items({
+      query: query,
+      qmode: "everything"
+    });
+  }
+}
 ```
 
 ## Metadata Extraction Patterns
 
 ### Complete Citation Information
 ```javascript
-const getCompleteCitation = (itemKey) => {
-  const metadata = zotero_zotero_item_metadata({
-    item_key: itemKey
-  });
+const getCompleteCitation = (itemKey, useLocal = true) => {
+  let metadata;
+  if (useLocal) {
+    try {
+      metadata = zotero_local_zotero_item_metadata({
+        item_key: itemKey
+      });
+    } catch (error) {
+      metadata = zotero_cloud_zotero_item_metadata({
+        item_key: itemKey
+      });
+    }
+  } else {
+    metadata = zotero_cloud_zotero_item_metadata({
+      item_key: itemKey
+    });
+  }
   
   return {
     apa7: formatAPA7(metadata),
@@ -199,33 +272,50 @@ done
 
 ## Error Handling Patterns
 
-### Graceful Fallbacks
+### Graceful Fallbacks with Cloud/Local Support
 ```javascript
 const getPaperContent = async (itemKey) => {
+  // Try local full text first (fastest)
   try {
-    // Try API first
-    const fullText = zotero_zotero_item_fulltext({
+    const fullText = zotero_local_zotero_item_fulltext({
       item_key: itemKey
     });
-    return { source: 'api', content: fullText };
-  } catch (apiError) {
+    return { source: 'local_api', content: fullText };
+  } catch (localApiError) {
+    // Try cloud full text
     try {
-      // Fallback to PDF extraction
-      const pdfPath = findPDFByItemKey(itemKey);
-      if (pdfPath) {
-        const text = extractTextFromPDF(pdfPath);
-        return { source: 'pdf', content: text };
-      }
-    } catch (pdfError) {
-      // Final fallback to abstract only
-      const metadata = zotero_zotero_item_metadata({
+      const fullText = zotero_cloud_zotero_item_fulltext({
         item_key: itemKey
       });
-      return { source: 'abstract', content: metadata.abstract || 'No content available' };
+      return { source: 'cloud_api', content: fullText };
+    } catch (cloudApiError) {
+      try {
+        // Fallback to PDF extraction
+        const pdfPath = findPDFByItemKey(itemKey);
+        if (pdfPath) {
+          const text = extractTextFromPDF(pdfPath);
+          return { source: 'pdf', content: text };
+        }
+      } catch (pdfError) {
+        // Final fallback to abstract
+        try {
+          const metadata = zotero_local_zotero_item_metadata({
+            item_key: itemKey
+          });
+          return { source: 'abstract_local', content: metadata.abstract || 'No content available' };
+        } catch (localMetaError) {
+          try {
+            const metadata = zotero_cloud_zotero_item_metadata({
+              item_key: itemKey
+            });
+            return { source: 'abstract_cloud', content: metadata.abstract || 'No content available' };
+          } catch (cloudMetaError) {
+            return { source: 'none', content: 'Unable to retrieve content' };
+          }
+        }
+      }
     }
   }
-  
-  return { source: 'none', content: 'Unable to retrieve content' };
 };
 ```
 
@@ -242,10 +332,14 @@ const retryOperation = async (operation, maxRetries = 3) => {
   }
 };
 
-// Usage
-const metadata = await retryOperation(() => 
-  zotero_zotero_item_metadata({ item_key: itemKey })
-);
+// Usage with local fallback to cloud
+const metadata = await retryOperation(() => {
+  try {
+    return zotero_local_zotero_item_metadata({ item_key: itemKey });
+  } catch (localError) {
+    return zotero_cloud_zotero_item_metadata({ item_key: itemKey });
+  }
+});
 ```
 
 ## Performance Patterns
@@ -258,9 +352,9 @@ const processBatch = (itemKeys, batchSize = 5, delay = 1000) => {
   for (let i = 0; i < itemKeys.length; i += batchSize) {
     const batch = itemKeys.slice(i, i + batchSize);
     
-    // Process batch in parallel
+    // Process batch in parallel with local tools
     const batchResults = batch.map(key => 
-      zotero_zotero_item_metadata({ item_key: key })
+      zotero_local_zotero_item_metadata({ item_key: key })
     );
     
     results.push(...batchResults);
@@ -284,9 +378,16 @@ const getCachedMetadata = (itemKey) => {
     return cache.get(itemKey);
   }
   
-  const metadata = zotero_zotero_item_metadata({
-    item_key: itemKey
-  });
+  let metadata;
+  try {
+    metadata = zotero_local_zotero_item_metadata({
+      item_key: itemKey
+    });
+  } catch (error) {
+    metadata = zotero_cloud_zotero_item_metadata({
+      item_key: itemKey
+    });
+  }
   
   cache.set(itemKey, metadata);
   return metadata;

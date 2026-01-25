@@ -10,7 +10,7 @@ This skill provides comprehensive interface capabilities for working with Zotero
 
 ## Available Tools
 
-### 1. zotero_zotero_search_items
+### 1. zotero_cloud_zotero_search_items / zotero_local_zotero_search_items
 Search for items in your Zotero library.
 
 **Parameters:**
@@ -21,7 +21,15 @@ Search for items in your Zotero library.
 
 **Usage:**
 ```javascript
-zotero_zotero_search_items({
+// Use local for faster access to local Zotero database
+zotero_local_zotero_search_items({
+  query: "situated learning",
+  qmode: "everything", 
+  limit: 20
+})
+
+// Use cloud for remote access or when local Zotero isn't running
+zotero_cloud_zotero_search_items({
   query: "situated learning",
   qmode: "everything", 
   limit: 20
@@ -30,7 +38,7 @@ zotero_zotero_search_items({
 
 **When to use:** Initial literature searches, finding papers by topic/author.
 
-### 2. zotero_zotero_item_metadata
+### 2. zotero_cloud_zotero_item_metadata / zotero_local_zotero_item_metadata
 Get detailed metadata for a specific Zotero item.
 
 **Parameters:**
@@ -40,7 +48,7 @@ Get detailed metadata for a specific Zotero item.
 
 **When to use:** Getting complete bibliographic information for citation formatting.
 
-### 3. zotero_zotero_item_fulltext  
+### 3. zotero_cloud_zotero_item_fulltext / zotero_local_zotero_item_fulltext  
 Get full text content of a Zotero item.
 
 **Parameters:**
@@ -49,6 +57,48 @@ Get full text content of a Zotero item.
 **Returns:** Full text content when available (may return error if not accessible).
 
 **When to use:** Reading paper content for analysis, summarization, or extraction.
+
+## Cloud vs Local Tools
+
+OpenCode provides two sets of Zotero tools for different use cases:
+
+### zotero_cloud_* Tools
+- **Purpose**: Access Zotero via web API
+- **When to use**: 
+  - Remote access to Zotero library
+  - When local Zotero application isn't running
+  - Accessing cloud-synced libraries
+- **Performance**: Slower (network requests)
+- **Availability**: Always available if Zotero web API is configured
+
+### zotero_local_* Tools  
+- **Purpose**: Direct access to local Zotero database
+- **When to use**:
+  - Faster local access
+  - Direct database queries
+  - Offline operation
+  - Bulk processing
+- **Performance**: Faster (direct SQLite access)
+- **Requirements**: Local Zotero installation with database file
+
+### Tool Selection Guide
+```javascript
+// Recommended pattern: Try local first, fallback to cloud
+function searchZotero(query, options = {}) {
+  try {
+    // Try local first for speed
+    return zotero_local_zotero_search_items({ query, ...options });
+  } catch (localError) {
+    // Fallback to cloud if local fails
+    return zotero_cloud_zotero_search_items({ query, ...options });
+  }
+}
+
+// Or choose based on use case
+const useLocal = true; // Set based on your needs
+const searchTool = useLocal ? zotero_local_zotero_search_items : zotero_cloud_zotero_search_items;
+const results = searchTool({ query: "your search" });
+```
 
 ## Common Workflows
 
@@ -105,6 +155,9 @@ Get full text content of a Zotero item.
 2. **Incomplete metadata**: Cross-reference with identifiers (DOI/URL)
 3. **Search returns attachments**: Search again with `qmode: "titleCreatorYear"` for main items
 4. **Item keys not found**: Verify key format and search again
+5. **Tool not found errors**: Ensure you're using correct tool names (`zotero_cloud_*` or `zotero_local_*` prefixes)
+6. **Local tools failing**: Check if local Zotero is running and database is accessible
+7. **Cloud tools failing**: Verify Zotero web API configuration and internet connection
 
 ### PDF Extraction Commands
 ```bash
@@ -119,8 +172,8 @@ pdftotext "/path/to/pdf" - | head -100
 
 ### Example 1: Search and Format References
 ```javascript
-// Search for papers
-const results = zotero_zotero_search_items({
+// Search for papers using local tools (faster)
+const results = zotero_local_zotero_search_items({
   query: "machine learning",
   qmode: "titleCreatorYear",
   limit: 5
@@ -128,24 +181,31 @@ const results = zotero_zotero_search_items({
 
 // Get metadata for each
 results.forEach(item => {
-  const metadata = zotero_zotero_item_metadata({
+  const metadata = zotero_local_zotero_item_metadata({
     item_key: item.key
   });
   // Format APA7 reference
+});
+
+// Alternative using cloud tools
+const cloudResults = zotero_cloud_zotero_search_items({
+  query: "machine learning",
+  qmode: "titleCreatorYear",
+  limit: 5
 });
 ```
 
 ### Example 2: Create Literature Summary
 ```javascript
-// Search topic
-const papers = zotero_zotero_search_items({
+// Search topic using cloud tools (works remotely)
+const papers = zotero_cloud_zotero_search_items({
   query: "artificial intelligence ethics",
   qmode: "everything"
 });
 
 // Retrieve abstracts and key info
 const summaries = papers.map(paper => {
-  const meta = zotero_zotero_item_metadata({
+  const meta = zotero_cloud_zotero_item_metadata({
     item_key: paper.key
   });
   return {
@@ -155,6 +215,15 @@ const summaries = papers.map(paper => {
     abstract: meta.abstract
   };
 });
+
+// For local access with fallback
+function getPaperMetadata(itemKey) {
+  try {
+    return zotero_local_zotero_item_metadata({ item_key: itemKey });
+  } catch (error) {
+    return zotero_cloud_zotero_item_metadata({ item_key: itemKey });
+  }
+}
 ```
 
 ## Integration with Other Skills
@@ -190,6 +259,13 @@ pdftotext "path/to/pdf" - | head -200
 ```
 
 ### Search Patterns
-- Author search: `zotero_zotero_search_items({query: "Smith", qmode: "titleCreatorYear"})`
-- Topic search: `zotero_zotero_search_items({query: "topic keywords", qmode: "everything"})`
-- Tag filter: `zotero_zotero_search_items({query: "search", tag: "review"})`
+- Author search (local): `zotero_local_zotero_search_items({query: "Smith", qmode: "titleCreatorYear"})`
+- Topic search (cloud): `zotero_cloud_zotero_search_items({query: "topic keywords", qmode: "everything"})`
+- Tag filter (local with fallback): 
+```javascript
+try {
+  zotero_local_zotero_search_items({query: "search", tag: "review"});
+} catch {
+  zotero_cloud_zotero_search_items({query: "search", tag: "review"});
+}
+```
