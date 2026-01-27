@@ -16,7 +16,9 @@ A Zotero reference management interface skill for OpenCode (and other AI coding 
 
 ### Set up the Zotero MCP server
 
-You can choose between two methods:
+Install the Zotero MCP server from: https://github.com/54yyyu/zotero-mcp
+
+Once installed, you can set up one or both of two MCP servers for different access methods:
 
 1. **Local Method** (Recommended): Faster, reads your local Zotero database directly
    - Uses tools prefixed with `zotero_local_*` (e.g., `zotero_local_zotero_search_items`)
